@@ -14,20 +14,39 @@ keywords:
   - Sava Centar
   - Superteam Balkan
 event:
-  start: 2026-08-26
-  city: Belgrade
   name: Solana Summit Serbia 2026
+  description: "Two days of talks, workshops, an expo, and a startup demo day
+    for founders, developers, and operators. Admission is free with advance
+    registration. Organized by Superteam Balkan."
+  start: "2026-08-26T08:00:00+02:00"
+  end: "2026-08-27T19:00:00+02:00"
   venue: Sava Congress Center
-  organizer: Superteam Balkan
-  super_event: Belgrade Blockchain Week
+  street: Milentija Popovića 9
+  postal_code: "11070"
+  city: Belgrade
   country: RS
-  super_end: 2026-08-30
-  end: 2026-08-27
+  url: https://solanasummit.rs/
+  organizer: Superteam Balkan
+  offer_url: https://luma.com/solana-summit-serbia
+  offer_price: 0
+  offer_currency: EUR
+  offer_availability: SoldOut
+  super_event: Belgrade Blockchain Week
+  super_description: "A city-wide week of independently organized crypto events,
+    including the flagship conferences ETH Belgrade and Solana Summit Serbia."
   super_start: 2026-08-24
+  super_end: 2026-08-30
+  super_url: https://belgradeblockchainweek.com/
+  super_offer_url: https://belgradeblockchainweek.com/
+  super_offer_price: 0
+  super_offer_currency: EUR
+  super_offer_availability: SoldOut
 teaser: Two days in Belgrade, my first Solana summit. I went mainly for the
   networking – and I did not think it would be this easy.
 image: /content/media/summit-serbia-2026-card.jpg
 image_alt: 'Solana Summit Serbia 2026 in Belgrade at the Sava Congress Center'
+image_width: 1200
+image_height: 630
 ---
 
 Until the last week of August, Solana lived for me behind a screen: a validator to keep in shape, a

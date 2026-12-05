@@ -370,6 +370,41 @@ collections:
           - { label: City, name: city, widget: string, required: false }
           - { label: Country code, name: country, widget: string, required: false, hint: "ISO code, e.g. RS" }
           - { label: Organizer, name: organizer, widget: string, required: false }
+          - { label: Organizer URL, name: organizer_url, widget: string, required: false }
+          - {
+              label: Description,
+              name: description,
+              widget: text,
+              required: false,
+              hint: "What the event is, for Google Event markup. Do not repeat the date or the venue.",
+            }
+          - { label: Street, name: street, widget: string, required: false, hint: "e.g. Milentija Popovića 9" }
+          - { label: Postal code, name: postal_code, widget: string, required: false }
+          - { label: Event URL, name: url, widget: string, required: false, hint: "Official event page." }
+          - {
+              label: Ticket URL,
+              name: offer_url,
+              widget: string,
+              required: false,
+              hint: "Page where the public could register or get a ticket.",
+            }
+          - {
+              label: Ticket price,
+              name: offer_price,
+              widget: number,
+              required: false,
+              value_type: float,
+              hint: "0 if admission is free. Leave empty if you do not know the price.",
+            }
+          - { label: Currency, name: offer_currency, widget: string, required: false, hint: "ISO code, e.g. EUR" }
+          - {
+              label: Ticket availability,
+              name: offer_availability,
+              widget: select,
+              required: false,
+              options: [InStock, SoldOut, PreOrder],
+              hint: "SoldOut after the event is over.",
+            }
           - { label: Parent event, name: super_event, widget: string, required: false, hint: "e.g. Belgrade Blockchain Week" }
           - {
               label: Parent start,
@@ -388,6 +423,36 @@ collections:
               date_format: YYYY-MM-DD,
               time_format: false,
               format: YYYY-MM-DD,
+            }
+          - {
+              label: Parent description,
+              name: super_description,
+              widget: text,
+              required: false,
+              hint: "What the parent event is. Do not repeat the date or the city.",
+            }
+          - { label: Parent URL, name: super_url, widget: string, required: false }
+          - {
+              label: Parent ticket URL,
+              name: super_offer_url,
+              widget: string,
+              required: false,
+            }
+          - {
+              label: Parent ticket price,
+              name: super_offer_price,
+              widget: number,
+              required: false,
+              value_type: float,
+              hint: "0 if the parent event is free. Leave empty if unknown.",
+            }
+          - { label: Parent currency, name: super_offer_currency, widget: string, required: false }
+          - {
+              label: Parent ticket availability,
+              name: super_offer_availability,
+              widget: select,
+              required: false,
+              options: [InStock, SoldOut, PreOrder],
             }
       - {
           label: Teaser,
@@ -491,6 +556,41 @@ collections:
           - { label: City, name: city, widget: string, required: false }
           - { label: Country code, name: country, widget: string, required: false, hint: "ISO-код, напр. RS" }
           - { label: Organizer, name: organizer, widget: string, required: false }
+          - { label: Organizer URL, name: organizer_url, widget: string, required: false }
+          - {
+              label: Description,
+              name: description,
+              widget: text,
+              required: false,
+              hint: "Що це за подія, для розмітки Event у Google. Не повторюйте дату й місце.",
+            }
+          - { label: Street, name: street, widget: string, required: false, hint: "напр. Milentija Popovića 9" }
+          - { label: Postal code, name: postal_code, widget: string, required: false }
+          - { label: Event URL, name: url, widget: string, required: false, hint: "Офіційна сторінка події." }
+          - {
+              label: Ticket URL,
+              name: offer_url,
+              widget: string,
+              required: false,
+              hint: "Сторінка, де можна було зареєструватися або взяти квиток.",
+            }
+          - {
+              label: Ticket price,
+              name: offer_price,
+              widget: number,
+              required: false,
+              value_type: float,
+              hint: "0, якщо вхід безкоштовний. Залиште порожнім, якщо ціна невідома.",
+            }
+          - { label: Currency, name: offer_currency, widget: string, required: false, hint: "ISO-код, напр. EUR" }
+          - {
+              label: Ticket availability,
+              name: offer_availability,
+              widget: select,
+              required: false,
+              options: [InStock, SoldOut, PreOrder],
+              hint: "SoldOut, коли подія вже минула.",
+            }
           - { label: Parent event, name: super_event, widget: string, required: false, hint: "напр. Belgrade Blockchain Week" }
           - {
               label: Parent start,
@@ -509,6 +609,36 @@ collections:
               date_format: YYYY-MM-DD,
               time_format: false,
               format: YYYY-MM-DD,
+            }
+          - {
+              label: Parent description,
+              name: super_description,
+              widget: text,
+              required: false,
+              hint: "Що це за батьківська подія. Не повторюйте дату й місто.",
+            }
+          - { label: Parent URL, name: super_url, widget: string, required: false }
+          - {
+              label: Parent ticket URL,
+              name: super_offer_url,
+              widget: string,
+              required: false,
+            }
+          - {
+              label: Parent ticket price,
+              name: super_offer_price,
+              widget: number,
+              required: false,
+              value_type: float,
+              hint: "0, якщо батьківська подія безкоштовна. Залиште порожнім, якщо ціна невідома.",
+            }
+          - { label: Parent currency, name: super_offer_currency, widget: string, required: false }
+          - {
+              label: Parent ticket availability,
+              name: super_offer_availability,
+              widget: select,
+              required: false,
+              options: [InStock, SoldOut, PreOrder],
             }
       - {
           label: Teaser,
