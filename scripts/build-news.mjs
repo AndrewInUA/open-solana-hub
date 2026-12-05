@@ -12,7 +12,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import matter from "gray-matter";
 import { marked } from "marked";
 
@@ -195,21 +195,187 @@ function parseKeywords(data) {
   return [];
 }
 
-function parseEvent(data) {
+// gray-matter parses an unquoted YAML date as a Date. Date#toString() is
+// "Thu Aug 27 2026 …", so String(date).slice(0, 10) is not ISO 8601.
+// Date-only values stay calendar dates. A quoted datetime is kept as written.
+export function isoDateTime(value) {
+  if (value == null || value === "") return "";
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return parseDate(value).iso;
+  }
+  const s = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return s;
+  return parseDate(s).iso;
+}
+
+function schemaUrl(value, fallback) {
+  if (value == null || String(value).trim() === "") return fallback;
+  const s = String(value).trim();
+  if (s.startsWith("http://") || s.startsWith("https://")) return s;
+  return `https://schema.org/${s.replace(/^schema:/, "")}`;
+}
+
+function textField(value) {
+  if (value == null) return "";
+  return String(value).trim();
+}
+
+function readOffer(source, prefix) {
+  const url = source[`${prefix}offer_url`];
+  const price = source[`${prefix}offer_price`];
+  if (!url || price == null || price === "") return null;
+  const priceNumber = Number(price);
+  if (!Number.isFinite(priceNumber)) return null;
+  return {
+    url: String(url).trim(),
+    price: priceNumber,
+    currency: textField(source[`${prefix}offer_currency`]) || "EUR",
+    availability: schemaUrl(
+      source[`${prefix}offer_availability`],
+      "https://schema.org/InStock"
+    ),
+  };
+}
+
+export function parseEvent(data) {
   const e = data.event;
   if (!e || typeof e !== "object" || !e.name) return null;
   return {
-    name: String(e.name),
-    start: e.start ? String(e.start).slice(0, 10) : "",
-    end: e.end ? String(e.end).slice(0, 10) : "",
-    venue: e.venue ? String(e.venue) : "",
-    city: e.city ? String(e.city) : "",
-    country: e.country ? String(e.country) : "",
-    organizer: e.organizer ? String(e.organizer) : "",
-    superEvent: e.super_event ? String(e.super_event) : "",
-    superStart: e.super_start ? String(e.super_start).slice(0, 10) : "",
-    superEnd: e.super_end ? String(e.super_end).slice(0, 10) : "",
+    name: textField(e.name),
+    start: isoDateTime(e.start),
+    end: isoDateTime(e.end),
+    description: textField(e.description),
+    venue: textField(e.venue),
+    street: textField(e.street),
+    postalCode: textField(e.postal_code),
+    city: textField(e.city),
+    country: textField(e.country),
+    url: textField(e.url),
+    organizer: textField(e.organizer),
+    organizerUrl: textField(e.organizer_url),
+    status: textField(e.status),
+    attendance: textField(e.attendance),
+    offer: readOffer(e, ""),
+    superEvent: textField(e.super_event),
+    superStart: isoDateTime(e.super_start),
+    superEnd: isoDateTime(e.super_end),
+    superDescription: textField(e.super_description),
+    superUrl: textField(e.super_url),
+    superVenue: textField(e.super_venue),
+    superStreet: textField(e.super_street),
+    superPostalCode: textField(e.super_postal_code),
+    superOrganizer: textField(e.super_organizer),
+    superStatus: textField(e.super_status),
+    superAttendance: textField(e.super_attendance),
+    superOffer: readOffer(e, "super_"),
   };
+}
+
+function placeNode({ name, street, city, postalCode, country }) {
+  if (!name && !city) return null;
+  const place = { "@type": "Place", name: name || city };
+  if (street || city || postalCode || country) {
+    place.address = { "@type": "PostalAddress" };
+    if (street) place.address.streetAddress = street;
+    if (city) place.address.addressLocality = city;
+    if (postalCode) place.address.postalCode = postalCode;
+    if (country) place.address.addressCountry = country;
+  }
+  return place;
+}
+
+function eventNode({
+  name,
+  start,
+  end,
+  description,
+  image,
+  status,
+  attendance,
+  location,
+  organizer,
+  url,
+  offer,
+}) {
+  const node = {
+    "@type": "Event",
+    name,
+    eventAttendanceMode: schemaUrl(
+      attendance,
+      "https://schema.org/OfflineEventAttendanceMode"
+    ),
+    eventStatus: schemaUrl(status, "https://schema.org/EventScheduled"),
+  };
+  if (start) node.startDate = start;
+  if (end) node.endDate = end;
+  if (description) node.description = description;
+  if (image) node.image = image;
+  if (location) node.location = location;
+  if (organizer) node.organizer = organizer;
+  if (url) node.url = url;
+  if (offer) {
+    node.offers = {
+      "@type": "Offer",
+      url: offer.url,
+      price: offer.price,
+      priceCurrency: offer.currency,
+      availability: offer.availability,
+    };
+  }
+  return node;
+}
+
+// Google Search Console validates every nested Event, including superEvent.
+export function buildAboutEvent(event, { description = "", image = null } = {}) {
+  const about = eventNode({
+    name: event.name,
+    start: event.start,
+    end: event.end,
+    description: event.description || description,
+    image,
+    status: event.status,
+    attendance: event.attendance,
+    location: placeNode({
+      name: event.venue || event.city,
+      street: event.street,
+      city: event.city,
+      postalCode: event.postalCode,
+      country: event.country,
+    }),
+    organizer: event.organizer
+      ? {
+          "@type": "Organization",
+          name: event.organizer,
+          ...(event.organizerUrl ? { url: event.organizerUrl } : {}),
+        }
+      : null,
+    url: event.url,
+    offer: event.offer,
+  });
+  if (event.superEvent) {
+    about.superEvent = eventNode({
+      name: event.superEvent,
+      start: event.superStart,
+      end: event.superEnd,
+      description: event.superDescription,
+      image,
+      status: event.superStatus || event.status,
+      attendance: event.superAttendance || event.attendance,
+      location: placeNode({
+        name: event.superVenue || event.city,
+        street: event.superStreet,
+        city: event.city,
+        postalCode: event.superPostalCode || "",
+        country: event.country,
+      }),
+      organizer: event.superOrganizer
+        ? { "@type": "Organization", name: event.superOrganizer }
+        : null,
+      url: event.superUrl,
+      offer: event.superOffer,
+    });
+  }
+  return about;
 }
 
 const X_SHARE_ICON =
@@ -275,30 +441,15 @@ function articleJsonLd(post, { url, lang }) {
   };
   if (post.keywords.length) data.keywords = post.keywords;
   if (post.event) {
-    const about = { "@type": "Event", name: post.event.name };
-    if (post.event.start) about.startDate = post.event.start;
-    if (post.event.end) about.endDate = post.event.end;
-    if (post.event.venue || post.event.city) {
-      about.location = {
-        "@type": "Place",
-        name: post.event.venue || post.event.city,
-      };
-      if (post.event.city || post.event.country) {
-        about.location.address = { "@type": "PostalAddress" };
-        if (post.event.city) about.location.address.addressLocality = post.event.city;
-        if (post.event.country) about.location.address.addressCountry = post.event.country;
-      }
-    }
-    if (post.event.organizer) {
-      about.organizer = { "@type": "Organization", name: post.event.organizer };
-    }
-    if (post.event.superEvent) {
-      const superEvent = { "@type": "Event", name: post.event.superEvent };
-      if (post.event.superStart) superEvent.startDate = post.event.superStart;
-      if (post.event.superEnd) superEvent.endDate = post.event.superEnd;
-      about.superEvent = superEvent;
-    }
-    data.about = about;
+    data.about = buildAboutEvent(post.event, {
+      description: post.description,
+      image: {
+        "@type": "ImageObject",
+        url: social.image,
+        width: social.width,
+        height: social.height,
+      },
+    });
   }
   return JSON.stringify(data, null, 2)
     .split("\n")
@@ -841,4 +992,7 @@ function main() {
   console.log("Done.");
 }
 
-main();
+const isDirectRun =
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isDirectRun) main();
