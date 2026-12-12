@@ -2677,8 +2677,8 @@
         <span id="snapshot-status" class="delegator-snapshot-value val-muted" title="Healthy vs delinquent (RPC snapshot)">–</span>
       </div>
       <div class="delegator-snapshot-item">
-        <span class="delegator-snapshot-label">Recent voting</span>
-        <span id="snapshot-voting" class="delegator-snapshot-value val-muted" title="Average voting use over recent finished epochs">–</span>
+        <span class="delegator-snapshot-label">Vote success</span>
+        <span id="snapshot-voting" class="delegator-snapshot-value val-muted" title="Share of votes that landed">–</span>
       </div>
       <div class="delegator-snapshot-item">
         <span class="delegator-snapshot-label">Jito</span>
@@ -2729,7 +2729,7 @@
         </div>
         <div id="current-context" class="header-context">Loading context…</div>
         <div class="header-note identity-note">
-          This page is tied to the <code class="inline-code">vote</code> in the URL. Every day at <strong>00:15 UTC</strong> a job reads every mainnet vote account from Solana and saves one snapshot: status, commission, and voting. History for a validator starts the first day that account is saved.
+          This page is tied to the <code class="inline-code">vote</code> in the URL. Every day at <strong>00:15 UTC</strong> a job reads every mainnet vote account from Solana and saves one snapshot: status and commission. Vote success on the cards is the share of votes that landed. History for a validator starts the first day that account is saved.
         </div>
       </div>
 
@@ -2755,11 +2755,11 @@
             </div>
             <div class="trust-stat-col">
               <div class="stat-label">
-                Recent voting % (last few epochs)
-                <span class="info-dot" tabindex="0" data-tip="How much of their recent voting opportunities they actually used. Closer to 100% = more reliable. Below 90% in normal conditions is a yellow flag.">i</span>
+                Vote success
+                <span class="info-dot" tabindex="0" data-tip="Share of votes that landed, from Stakewiz. Closer to 100% means the validator is voting. Below 90% deserves a closer look.">i</span>
               </div>
               <div id="uptime" class="stat-value">–%</div>
-              <p class="stat-hint">Average across the last few <strong>finished</strong> epochs. <strong>~99 – 100% is great.</strong> Drops below ~90% in normal conditions deserve a closer look (could be temporary, but worth checking).</p>
+              <p id="uptime-hint" class="stat-hint">Share of votes that landed. <strong>~99 – 100% is normal</strong> for a healthy validator. The chart below is vote credits compared with this validator’s own best recent epoch, and those credits scale with stake after Alpenglow.</p>
             </div>
           </div>
         </div>
@@ -2885,10 +2885,10 @@
     </div>
     <div class="card chart-card chart-card-wide">
       <div class="card-title">
-        Recent voting (last few epochs)
-        <span class="info-dot" tabindex="0" data-tip="Each point is one finished epoch. Higher means they voted on most opportunities in that epoch. The current in-progress epoch is excluded so partial credits don’t look like a crash.">i</span>
+        Vote credits vs own best epoch
+        <span class="info-dot" tabindex="0" data-tip="Each point is one finished epoch, scaled to this validator’s strongest epoch in the window. Since Alpenglow on 21 Oct 2026 these credits move with stake. Vote success above is the share of votes that landed.">i</span>
       </div>
-      <div class="card-note">Each dot = one <strong>finished</strong> epoch. Higher is better (they voted on more of their slots). The active epoch is hidden while voting is still in progress.</div>
+      <div class="card-note">Each dot = one <strong>finished</strong> epoch, scaled to this validator’s best epoch here. Since the Alpenglow switch on <strong>21 Oct 2026</strong> those credits scale with stake. Vote success above is the share of votes that landed. The active epoch stays hidden while it is still in progress.</div>
       <div class="chart-header">
         <div class="chart-legend">
           <div class="legend-item">
@@ -2971,7 +2971,7 @@
     <div id="what-changed-card" class="card what-changed-card" style="display:none" aria-label="What changed">
       <div class="card-title">
         Change history
-        <span class="info-dot" tabindex="0" data-tip="Snapshot rows use full stored history. Epoch list uses every finished epoch in the live RPC vote-account window (~30 epochs max on-chain). In-progress epoch excluded. Not staking advice.">i</span>
+        <span class="info-dot" tabindex="0" data-tip="Recorded changes are commission and status. The epoch list compares vote credits with this validator’s own best epoch. Since Alpenglow on 21 Oct 2026 those credits scale with stake.">i</span>
       </div>
       <p id="what-changed-headline" class="what-changed-headline">Checking snapshot history…</p>
       <p id="what-changed-sub" class="what-changed-sub"></p>
@@ -3355,7 +3355,7 @@
 </script>
 
 <script src="../site.js?v=6" defer></script>
-<script src="./app.js?v=94" defer></script>
+<script src="./app.js?v=96" defer></script>
 
 </body>
 </html>

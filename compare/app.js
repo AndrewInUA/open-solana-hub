@@ -1,5 +1,5 @@
 /**
- * Validator Transparency – app.js v50
+ * Validator Transparency – app.js v51
  * Backend-only snapshot model:
  * page open -> /api/track-validator (interest / analytics; optional)
  * CRON -> /api/collect loads every validator from getVoteAccounts, syncs tracked_validators, writes snapshots
@@ -97,6 +97,33 @@ function stddev(nums) {
 
 function clamp(n, a, b) {
   return Math.max(a, Math.min(b, n));
+}
+
+async function loadVoteSuccessPct(voteKey) {
+  const vote = String(voteKey || "").trim();
+  if (!vote) return null;
+  try {
+    const url =
+      `${API_BASE}/api/validators-directory?q=${encodeURIComponent(vote)}&limit=5`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const rows = Array.isArray(json?.results) ? json.results : [];
+    const row = rows.find(item => item && item.vote === vote);
+    const pct = Number(row?.vote_success_pct);
+    return Number.isFinite(pct) ? pct : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatVotingPct(value, source) {
+  if (!Number.isFinite(value)) return "–%";
+  if (source === "stakewiz") {
+    const rounded = Math.round(value * 100) / 100;
+    return `${rounded}%`;
+  }
+  return `${value.toFixed(1)}%`;
 }
 
 function epochEarnedCredits(row) {
@@ -605,8 +632,9 @@ function computeRecentPerformance({ live, ratings }) {
       out.trend.value = "Improving";
       out.trend.sub = "Newer epochs look stronger than older ones in this window – good direction.";
     } else if (diff <= -3) {
-      out.trend.value = "Getting worse";
-      out.trend.sub = "Newer epochs look weaker than older ones – recent yellow flag, worth watching.";
+      out.trend.value = "Credits lower lately";
+      out.trend.sub =
+        "Newer epochs earned fewer vote credits than older ones in this window. Since the Alpenglow switch on 21 Oct 2026 those credits scale with stake. Vote success on the cards above is the share of votes that landed.";
     } else {
       out.trend.value = "Steady";
       out.trend.sub = "Newer and older epochs look about the same – no recent change either way.";
@@ -780,23 +808,6 @@ function buildTrackingPeriodEvents(dailySnaps) {
       });
     }
 
-    const uPrev = Number(prev.uptime);
-    const uCur = Number(cur.uptime);
-    if (
-      Number.isFinite(uPrev) &&
-      Number.isFinite(uCur) &&
-      uPrev > 1 &&
-      uCur > 1 &&
-      Math.abs(uCur - uPrev) >= 5
-    ) {
-      events.push({
-        tone: uCur < uPrev - 5 ? "warn" : "neutral",
-        label: "Voting consistency",
-        text: `${uPrev.toFixed(1)}% ${EN_DASH} ${uCur.toFixed(1)}% (recorded ${date})`,
-        sortKey: cur.captured_at,
-        isChange: true
-      });
-    }
   }
 
   return events.sort((a, b) => String(b.sortKey).localeCompare(String(a.sortKey)));
@@ -817,24 +828,24 @@ function computeEpochHistoryWindow(live) {
 
   const items = [
     {
-      tone: min >= 95 ? "ok" : min >= 85 ? "neutral" : "warn",
+      tone: "neutral",
       label: "Epoch summary",
-      text: `${history.length} finished epochs in RPC window (epoch ${first.epoch} ${EN_DASH} ${last.epoch}): ~${avg.toFixed(1)}% avg, ${min.toFixed(1)}%${EN_DASH}${max.toFixed(1)}% range. In-progress epoch excluded.`
+      text: `${history.length} finished epochs in the RPC window (epoch ${first.epoch} ${EN_DASH} ${last.epoch}): credits averaged ${avg.toFixed(1)}% of this validator's best epoch in the window (${min.toFixed(1)}%${EN_DASH}${max.toFixed(1)}%). In-progress epoch excluded.`
     },
     ...history
       .slice()
       .reverse()
       .map(h => ({
-        tone: h.consistencyPct >= 95 ? "ok" : h.consistencyPct >= 85 ? "neutral" : "warn",
+        tone: "neutral",
         label: `Epoch ${h.epoch}`,
-        text: `~${h.consistencyPct.toFixed(1)}% voting consistency`
+        text: `Vote credits ${h.consistencyPct.toFixed(1)}% of this validator's best epoch in the window`
       }))
   ];
 
   return {
-    title: "Epoch voting (live RPC)",
+    title: "Vote credits vs own best epoch",
     intro:
-      "Solana epochs are voting periods (about a day each), numbered on-chain. This list is live network data – separate from daily snapshots above.",
+      "Each row compares that epoch's vote credits with this validator's strongest epoch in the live window. Since the Alpenglow switch on 21 Oct 2026 those credits scale with stake. Vote success on the cards above is the share of votes that landed.",
     items
   };
 }
@@ -1753,7 +1764,7 @@ function renderDelegatorSnapshotStrip({
   const votEl = document.getElementById("snapshot-voting");
   if (votEl) {
     if (Number.isFinite(uptimeNum)) {
-      votEl.textContent = `${uptimeNum.toFixed(1)}%`;
+      votEl.textContent = formatVotingPct(uptimeNum, live?.votingSource);
       votEl.className =
         "delegator-snapshot-value " +
         (uptimeNum >= 99 ? "val-ok" : uptimeNum >= 90 ? "val-muted" : "val-warn");
@@ -1890,23 +1901,31 @@ function computeDelegatorAssessment({ live, ratings, poolsCount, snaps, stabilit
   }
 
   if (Number.isFinite(uptime)) {
+    const votingLabel = formatVotingPct(uptime, live?.votingSource).replace("%", "");
+    const stakewizVote = live?.votingSource === "stakewiz";
     if (uptime >= 95) {
       signalPoints += 2;
       pushUniqueInsight(positives, {
-        pill: `Recent voting ${uptime.toFixed(1)}%`,
-        tip: `Recent voting consistency is strong (${uptime.toFixed(1)}%), averaged across the last finished epochs queried from RPC.`
+        pill: `Vote success ${votingLabel}%`,
+        tip: stakewizVote
+          ? `Stakewiz vote success is ${votingLabel}%: the share of votes that landed. Epoch credit bars scale with stake since Alpenglow.`
+          : `Recent voting consistency is strong (${votingLabel}%), averaged across the last finished epochs queried from RPC.`
       });
     } else if (uptime >= 90) {
       signalPoints += 1;
       pushUniqueInsight(positives, {
-        pill: `Recent voting ${uptime.toFixed(1)}%`,
-        tip: "Recent epochs show acceptable – but not flawless – vote credit usage; corroborate with Trust card + stability history."
+        pill: `Vote success ${votingLabel}%`,
+        tip: stakewizVote
+          ? `Stakewiz vote success is ${votingLabel}%. Healthy validators usually sit around 99–100%.`
+          : "Recent epochs show acceptable – but not flawless – vote credit usage; corroborate with Trust card + stability history."
       });
     } else {
       signalPoints -= 2;
       pushUniqueInsight(cautions, {
-        pill: `Recent voting ${uptime.toFixed(1)}%`,
-        tip: `Recent voting materially below typical ~99%+ norms (${uptime.toFixed(1)}%) – stress-test before delegating.`
+        pill: `Vote success ${votingLabel}%`,
+        tip: stakewizVote
+          ? `Stakewiz vote success is ${votingLabel}%, below the ~99% norm. Worth a closer look.`
+          : `Recent voting materially below typical ~99%+ norms (${votingLabel}%) – stress-test before delegating.`
       });
     }
   }
@@ -2188,7 +2207,13 @@ function renderUpsideSignals({ live, latestCom, uptimeNum, poolsCount, apyMedian
 
   const chips = [];
   if (Number.isFinite(latestCom) && latestCom <= 5) chips.push(`Low fee (${latestCom.toFixed(0)}%)`);
-  if (Number.isFinite(uptimeNum) && uptimeNum >= 95) chips.push(`Strong consistency (${uptimeNum.toFixed(1)}%)`);
+  if (Number.isFinite(uptimeNum) && uptimeNum >= 95) {
+    chips.push(
+      live?.votingSource === "stakewiz"
+        ? `Vote success ${formatVotingPct(uptimeNum, "stakewiz")}`
+        : `Strong consistency (${uptimeNum.toFixed(1)}%)`
+    );
+  }
   if (Number.isFinite(poolsCount) && poolsCount > 0) chips.push(`${poolsCount} pools delegating`);
   if (Number.isFinite(apyMedian)) chips.push(`APY estimate available (~${apyMedian.toFixed(2)}%)`);
 
@@ -2793,11 +2818,16 @@ function renderComparePanel({ baseName, compareName, baseMetrics, compareMetrics
 }
 
 async function loadComparisonMetrics(voteKey) {
-  const [live, ratings, snapshotPack] = await Promise.all([
+  const [live, ratings, snapshotPack, voteSuccessPct] = await Promise.all([
     fetchLive(voteKey),
     fetchRatings(voteKey).catch(() => null),
-    loadSnapshotsFromDB(voteKey)
+    loadSnapshotsFromDB(voteKey),
+    loadVoteSuccessPct(voteKey)
   ]);
+  if (live && Number.isFinite(voteSuccessPct)) {
+    live.uptimeLast5EpochsPct = voteSuccessPct;
+    live.votingSource = "stakewiz";
+  }
 
   const poolsCount = Array.isArray(ratings?.pools?.stake_pools)
     ? ratings.pools.stake_pools.length
@@ -3420,6 +3450,7 @@ async function main() {
     console.warn("ratings failed:", err);
     return null;
   });
+  const voteSuccessP = loadVoteSuccessPct(CURRENT.voteKey);
   const snapsP = loadSnapshotsFromDB(CURRENT.voteKey);
   fetchSystemSignals()
     .then(renderSystemSignals)
@@ -3668,11 +3699,23 @@ async function main() {
   renderCommissionCriticalAlert(latestCom);
   renderCommissionStakerHint(latestCom);
 
+  const voteSuccessPct = await voteSuccessP;
+  if (Number.isFinite(voteSuccessPct)) {
+    live.uptimeLast5EpochsPct = voteSuccessPct;
+    live.votingSource = "stakewiz";
+  }
   const uptimeNum = Number(live.uptimeLast5EpochsPct);
-  safeSetText(
-    document.getElementById("uptime"),
-    Number.isFinite(uptimeNum) ? `${uptimeNum.toFixed(1)}%` : "–%"
-  );
+  const votingText = formatVotingPct(uptimeNum, live.votingSource);
+  safeSetText(document.getElementById("uptime"), votingText);
+  const uptimeHint = document.getElementById("uptime-hint");
+  if (uptimeHint && live.votingSource === "stakewiz") {
+    uptimeHint.textContent =
+      "Stakewiz vote success: the share of votes that landed. About 99–100% is normal for a healthy validator. The chart below compares vote credits with this validator’s own best recent epoch. Since the Alpenglow switch on 21 Oct 2026 those credits scale with stake.";
+  }
+  const snapshotVoting = document.getElementById("snapshot-voting");
+  if (snapshotVoting && live.votingSource === "stakewiz") {
+    snapshotVoting.title = "Stakewiz vote success – share of votes that landed";
+  }
 
   const ts = new Date().toLocaleString("en-GB", {
     hour: "2-digit",
